@@ -318,16 +318,19 @@
       const margin = 70;
       const x = margin + Math.random() * Math.max(100, this.width - margin * 2);
       const y = 90 + Math.random() * Math.max(120, this.height - 260);
-      const isGolden = Math.random() < 0.2;
+      const roll = Math.random();
+      const isReceiver = roll < 0.35;
+      const isGolden = !isReceiver && roll < 0.52;
 
       this.nodes.push({
         x,
         y,
-        radius: isGolden ? 15 : 18,
+        radius: isReceiver ? 20 : isGolden ? 15 : 18,
         isGolden,
+        isReceiver,
         linked: false,
         pulsePhase: Math.random() * Math.PI * 2,
-        life: isGolden ? 9 : 16,
+        life: isReceiver ? 20 : isGolden ? 9 : 16,
       });
     }
 
@@ -446,7 +449,10 @@
 
         // Check if any direct or reflected laser segment aligns with this node
         let aligned = false;
-        for (const seg of laserSegments) {
+        for (let s = 0; s < laserSegments.length; s++) {
+          const seg = laserSegments[s];
+          // Target receivers require at least one bumper reflection (s >= 1)
+          if (n.isReceiver && s === 0) continue;
           if (this.pointToSegmentDistance(n.x, n.y, seg.x1, seg.y1, seg.x2, seg.y2) <= n.radius + 4) {
             aligned = true;
             break;
@@ -458,10 +464,10 @@
           n.lockProgress = (n.lockProgress || 0) + dt * 2.2;
           if (n.lockProgress >= 1) {
             this.links += 1;
-            this.score += n.isGolden ? 50 : 20;
+            this.score += n.isReceiver ? 75 : n.isGolden ? 50 : 20;
             this.sector = 1 + Math.floor(this.links / 8);
-            this.addHyphaeConnection(n.x, n.y, n.isGolden);
-            this.spawnParticles(n.x, n.y, n.isGolden ? "#ffb703" : "#38ef7d", 16, 150);
+            this.addHyphaeConnection(n.x, n.y, n.isGolden || n.isReceiver);
+            this.spawnParticles(n.x, n.y, n.isReceiver ? "#a855f7" : n.isGolden ? "#ffb703" : "#38ef7d", 16, 150);
             this.nodes.splice(i, 1);
             continue;
           }
@@ -796,17 +802,19 @@
         ctx.restore();
       }
 
-      // Fungal nodes
+      // Fungal nodes & glowing target receivers
       for (const n of this.nodes) {
         const glow = 0.6 + Math.sin(n.pulsePhase) * 0.25;
-        const color = n.isGolden ? "#ffb703" : "#38ef7d";
+        const color = n.isReceiver ? "#a855f7" : n.isGolden ? "#ffb703" : "#38ef7d";
 
         ctx.save();
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.radius + 6, 0, Math.PI * 2);
-        ctx.fillStyle = n.isGolden
-          ? `rgba(255, 183, 3, ${0.15 * glow})`
-          : `rgba(56, 239, 125, ${0.15 * glow})`;
+        ctx.fillStyle = n.isReceiver
+          ? `rgba(168, 85, 247, ${0.22 * glow})`
+          : n.isGolden
+            ? `rgba(255, 183, 3, ${0.15 * glow})`
+            : `rgba(56, 239, 125, ${0.15 * glow})`;
         ctx.fill();
 
         ctx.beginPath();
@@ -814,10 +822,22 @@
         ctx.fillStyle = color;
         ctx.fill();
 
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, n.radius * 0.45, 0, Math.PI * 2);
-        ctx.fillStyle = "#071210";
-        ctx.fill();
+        if (n.isReceiver) {
+          // Diamond receiver core
+          ctx.fillStyle = "#f3e8ff";
+          ctx.beginPath();
+          ctx.moveTo(n.x, n.y - 8);
+          ctx.lineTo(n.x + 8, n.y);
+          ctx.lineTo(n.x, n.y + 8);
+          ctx.lineTo(n.x - 8, n.y);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.radius * 0.45, 0, Math.PI * 2);
+          ctx.fillStyle = "#071210";
+          ctx.fill();
+        }
 
         // Target-lock ring when aligned with direct or reflected laser
         if (n.lockProgress > 0) {
