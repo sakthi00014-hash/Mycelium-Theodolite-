@@ -129,15 +129,16 @@
         });
       }
 
-      // Generate dark chasms (1 chasm in Level 1 tutorial, 2 in higher levels)
+      // Generate dark chasms (1 chasm in Level 1 tutorial, 3 split chasms in Level 2+)
       if (this.sector === 1) {
         this.envChasms = [
           { x: this.width * 0.36, w: this.width * 0.28, depth: 95 },
         ];
       } else {
         this.envChasms = [
-          { x: 0, w: this.width * 0.28, depth: 95 },
-          { x: this.width * 0.72, w: this.width * 0.28, depth: 105 },
+          { x: 0, w: this.width * 0.22, depth: 105 },
+          { x: this.width * 0.38, w: this.width * 0.24, depth: 115 },
+          { x: this.width * 0.78, w: this.width * 0.22, depth: 105 },
         ];
       }
 
@@ -158,11 +159,21 @@
       // Generate angled bumper walls for laser reflection
       const w = this.width;
       const h = this.height;
-      this.bumpers = [
-        { x1: w * 0.14, y1: h * 0.42, x2: w * 0.28, y2: h * 0.28 },
-        { x1: w * 0.72, y1: h * 0.28, x2: w * 0.86, y2: h * 0.42 },
-        { x1: w * 0.38, y1: h * 0.2, x2: w * 0.62, y2: h * 0.2 },
-      ];
+      if (this.sector === 1) {
+        this.bumpers = [
+          { x1: w * 0.14, y1: h * 0.42, x2: w * 0.28, y2: h * 0.28 },
+          { x1: w * 0.72, y1: h * 0.28, x2: w * 0.86, y2: h * 0.42 },
+          { x1: w * 0.38, y1: h * 0.2, x2: w * 0.62, y2: h * 0.2 },
+        ];
+      } else {
+        this.bumpers = [
+          { x1: w * 0.1, y1: h * 0.46, x2: w * 0.24, y2: h * 0.3 },
+          { x1: w * 0.76, y1: h * 0.3, x2: w * 0.9, y2: h * 0.46 },
+          { x1: w * 0.32, y1: h * 0.22, x2: w * 0.48, y2: h * 0.16 },
+          { x1: w * 0.52, y1: h * 0.16, x2: w * 0.68, y2: h * 0.22 },
+          { x1: w * 0.42, y1: h * 0.44, x2: w * 0.58, y2: h * 0.44 },
+        ];
+      }
 
       // Generate dormant spore dead-end zones
       this.deadZones = [
@@ -513,9 +524,15 @@
         if (aligned) {
           n.lockProgress = (n.lockProgress || 0) + dt * 2.2;
           if (n.lockProgress >= 1) {
+            const prevSector = this.sector;
             this.links += 1;
             this.score += n.isReceiver ? 75 : n.isGolden ? 50 : 20;
             this.sector = 1 + Math.floor(this.links / 8);
+            if (this.sector > prevSector) {
+              this.initEnvironment();
+              this.spawnNode();
+              this.spawnNode();
+            }
             if (this.links === 1) {
               this.feedbackText = "LEVEL 1 COMPLETE — NETWORK LINKED!";
               this.feedbackColor = "#38ef7d";
