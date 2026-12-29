@@ -127,11 +127,17 @@
         });
       }
 
-      // Generate dark chasms at the bottom flanks
-      this.envChasms = [
-        { x: 0, w: this.width * 0.28, depth: 95 },
-        { x: this.width * 0.72, w: this.width * 0.28, depth: 105 },
-      ];
+      // Generate dark chasms (1 chasm in Level 1 tutorial, 2 in higher levels)
+      if (this.sector === 1) {
+        this.envChasms = [
+          { x: this.width * 0.36, w: this.width * 0.28, depth: 95 },
+        ];
+      } else {
+        this.envChasms = [
+          { x: 0, w: this.width * 0.28, depth: 95 },
+          { x: this.width * 0.72, w: this.width * 0.28, depth: 105 },
+        ];
+      }
 
       // Generate ambient glowing mushrooms along ledges
       this.envMushrooms = [];
@@ -235,10 +241,18 @@
       this.blightTimer = 2.0;
       this.station.angle = -Math.PI / 2;
 
-      // Seed initial fungal nodes
-      for (let i = 0; i < 4; i++) {
-        this.spawnNode();
-      }
+      // Level 1 Tutorial: 1 chasm, 1 target, and angled bumper walls
+      this.initEnvironment();
+      this.nodes.push({
+        x: this.width * 0.75,
+        y: this.height * 0.34,
+        radius: 20,
+        isGolden: false,
+        isReceiver: true,
+        linked: false,
+        pulsePhase: 0,
+        life: 999,
+      });
 
       this.state = GAME_STATE.PLAYING;
       startScreen.classList.remove("active");
@@ -414,17 +428,19 @@
         this.station.cooldown = Math.max(0, this.station.cooldown - dt);
       }
 
-      // Spawn timers
-      this.nodeTimer -= dt;
-      if (this.nodeTimer <= 0 && this.nodes.length < 7 + this.sector) {
-        this.spawnNode();
-        this.nodeTimer = Math.max(1.1, 2.6 - this.sector * 0.15);
-      }
+      // Spawn timers (active after Level 1 tutorial target is linked)
+      if (this.links >= 1) {
+        this.nodeTimer -= dt;
+        if (this.nodeTimer <= 0 && this.nodes.length < 7 + this.sector) {
+          this.spawnNode();
+          this.nodeTimer = Math.max(1.1, 2.6 - this.sector * 0.15);
+        }
 
-      this.blightTimer -= dt;
-      if (this.blightTimer <= 0) {
-        this.spawnBlight();
-        this.blightTimer = Math.max(0.85, 2.8 - this.sector * 0.22);
+        this.blightTimer -= dt;
+        if (this.blightTimer <= 0) {
+          this.spawnBlight();
+          this.blightTimer = Math.max(0.85, 2.8 - this.sector * 0.22);
+        }
       }
 
       // Update pulses
