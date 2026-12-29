@@ -403,11 +403,45 @@
         }
       }
 
-      // Update nodes
+      // Update nodes & laser-target alignment
+      const laserSegments = this.getLaserSegments();
       for (let i = this.nodes.length - 1; i >= 0; i--) {
         const n = this.nodes[i];
         n.pulsePhase += dt * 3;
         n.life -= dt;
+
+        // Check if any direct or reflected laser segment aligns with this node
+        let aligned = false;
+        for (const seg of laserSegments) {
+          if (this.pointToSegmentDistance(n.x, n.y, seg.x1, seg.y1, seg.x2, seg.y2) <= n.radius + 4) {
+            aligned = true;
+            break;
+          }
+        }
+
+        n.aligned = aligned;
+        if (aligned) {
+          n.lockProgress = (n.lockProgress || 0) + dt * 2.2;
+          if (n.lockProgress >= 1) {
+            this.links += 1;
+            this.score += n.isGolden ? 50 : 20;
+            this.sector = 1 + Math.floor(this.links / 8);
+            this.hyphae.push({
+              x1: this.station.x,
+              y1: this.station.y,
+              x2: n.x,
+              y2: n.y,
+              alpha: 0.85,
+              color: n.isGolden ? "#ffb703" : "#38ef7d",
+            });
+            this.spawnParticles(n.x, n.y, n.isGolden ? "#ffb703" : "#38ef7d", 16, 150);
+            this.nodes.splice(i, 1);
+            continue;
+          }
+        } else {
+          n.lockProgress = Math.max(0, (n.lockProgress || 0) - dt * 1.5);
+        }
+
         if (n.life <= 0) {
           this.nodes.splice(i, 1);
         }
@@ -545,6 +579,39 @@
         ctx.fill();
         ctx.restore();
       }
+    }
+
+    pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    getLaserSegments() {
+      const segments = [];
+      const beamLen = Math.max(this.width, this.height) * 1.4;
+      let ox = this.station.x + Math.cos(this.station.angle) * (this.station.radius + 6);
+      let oy = this.station.y + Math.sin(this.station.angle) * (this.station.radius + 6);
+      let dx = Math.cos(this.station.angle);
+      let dy = Math.sin(this.station.angle);
+
+      for (let bounce = 0; bounce < 4; bounce++) {
+        const { hitPoint, hitNormal } = this.castRayToBumpers(ox, oy, dx, dy, beamLen);
+        const endX = hitPoint ? hitPoint.x : ox + dx * beamLen;
+        const endY = hitPoint ? hitPoint.y : oy + dy * beamLen;
+        segments.push({ x1: ox, y1: oy, x2: endX, y2: endY, hitPoint });
+        if (!hitPoint) break;
+
+        const dot = dx * hitNormal.x + dy * hitNormal.y;
+        dx = dx - 2 * dot * hitNormal.x;
+        dy = dy - 2 * dot * hitNormal.y;
+        ox = hitPoint.x;
+        oy = hitPoint.y;
+      }
+      return segments;
     }
 
     castRayToBumpers(ox, oy, dx, dy, maxDist) {
@@ -709,6 +776,15 @@
         ctx.arc(n.x, n.y, n.radius * 0.45, 0, Math.PI * 2);
         ctx.fillStyle = "#071210";
         ctx.fill();
+
+        // Target-lock ring when aligned with direct or reflected laser
+        if (n.lockProgress > 0) {
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.radius + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * n.lockProgress);
+          ctx.strokeStyle = "#00f5d4";
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
