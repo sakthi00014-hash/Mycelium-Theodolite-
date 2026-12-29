@@ -67,6 +67,11 @@
       this.hyphae = [];
       this.particles = [];
 
+      // Environment props
+      this.envRoots = [];
+      this.envMushrooms = [];
+      this.envChasms = [];
+
       // Spawners
       this.nodeTimer = 0;
       this.blightTimer = 0;
@@ -87,6 +92,43 @@
 
       this.station.x = this.width / 2;
       this.station.y = this.height - 76;
+      this.initEnvironment();
+    }
+
+    initEnvironment() {
+      // Generate hanging roots along the top
+      this.envRoots = [];
+      const rootCount = Math.max(6, Math.floor(this.width / 160));
+      for (let i = 0; i < rootCount; i++) {
+        const x = (i + 0.5) * (this.width / rootCount) + (Math.random() - 0.5) * 60;
+        const len = 55 + Math.random() * 90;
+        this.envRoots.push({
+          x,
+          len,
+          curve: (Math.random() - 0.5) * 40,
+          width: 2 + Math.random() * 3,
+        });
+      }
+
+      // Generate dark chasms at the bottom flanks
+      this.envChasms = [
+        { x: 0, w: this.width * 0.28, depth: 95 },
+        { x: this.width * 0.72, w: this.width * 0.28, depth: 105 },
+      ];
+
+      // Generate ambient glowing mushrooms along ledges
+      this.envMushrooms = [];
+      const mushCount = Math.max(8, Math.floor(this.width / 140));
+      for (let i = 0; i < mushCount; i++) {
+        const x = 30 + Math.random() * (this.width - 60);
+        const y = this.height - (18 + Math.random() * 52);
+        this.envMushrooms.push({
+          x,
+          y,
+          scale: 0.7 + Math.random() * 0.8,
+          hue: Math.random() < 0.5 ? "#00f5d4" : "#38ef7d",
+        });
+      }
     }
 
     bindEvents() {
@@ -426,8 +468,78 @@
       }
     }
 
+    drawEnvironment() {
+      // Deep subterranean cavern background
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, this.height);
+      bgGrad.addColorStop(0, "#04080b");
+      bgGrad.addColorStop(0.65, "#071116");
+      bgGrad.addColorStop(1, "#030709");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, this.width, this.height);
+
+      // Hanging roots
+      ctx.save();
+      ctx.strokeStyle = "rgba(26, 48, 44, 0.75)";
+      ctx.lineCap = "round";
+      for (const r of this.envRoots) {
+        ctx.lineWidth = r.width;
+        ctx.beginPath();
+        ctx.moveTo(r.x, 0);
+        ctx.quadraticCurveTo(r.x + r.curve, r.len * 0.55, r.x + r.curve * 0.4, r.len);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Dark chasms
+      for (const c of this.envChasms) {
+        ctx.save();
+        ctx.fillStyle = "#020405";
+        ctx.beginPath();
+        ctx.moveTo(c.x, this.height);
+        ctx.lineTo(c.x, this.height - c.depth * 0.45);
+        ctx.lineTo(c.x + c.w * 0.35, this.height - c.depth);
+        ctx.lineTo(c.x + c.w * 0.7, this.height - c.depth * 0.6);
+        ctx.lineTo(c.x + c.w, this.height - c.depth * 0.2);
+        ctx.lineTo(c.x + c.w, this.height);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "rgba(0, 245, 212, 0.08)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Ambient glowing mushrooms
+      for (const m of this.envMushrooms) {
+        ctx.save();
+        ctx.translate(m.x, m.y);
+        ctx.scale(m.scale, m.scale);
+
+        // Soft glow
+        const glow = ctx.createRadialGradient(0, -10, 2, 0, -10, 26);
+        glow.addColorStop(0, m.hue === "#00f5d4" ? "rgba(0, 245, 212, 0.24)" : "rgba(56, 239, 125, 0.24)");
+        glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, -10, 26, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Stem
+        ctx.fillStyle = "#162926";
+        ctx.fillRect(-2, -10, 4, 12);
+
+        // Cap
+        ctx.fillStyle = m.hue;
+        ctx.beginPath();
+        ctx.arc(0, -10, 9, Math.PI, 0);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
     draw() {
       ctx.clearRect(0, 0, this.width, this.height);
+      this.drawEnvironment();
 
       // Subtle survey grid
       ctx.strokeStyle = "rgba(56, 239, 125, 0.05)";
