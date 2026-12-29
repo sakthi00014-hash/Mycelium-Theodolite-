@@ -188,12 +188,18 @@
         ];
       }
 
-      // Generate dormant spore dead-end zones
-      this.deadZones = [
-        { x: w * 0.22, y: h * 0.56, radius: 22, triggered: false },
-        { x: w * 0.5, y: h * 0.34, radius: 24, triggered: false },
-        { x: w * 0.78, y: h * 0.56, radius: 22, triggered: false },
-      ];
+      // Generate dormant spore dead-end zones (gentle in Level 1-2)
+      if (this.sector <= 2) {
+        this.deadZones = [
+          { x: w * 0.5, y: h * 0.34, radius: 20, triggered: false },
+        ];
+      } else {
+        this.deadZones = [
+          { x: w * 0.22, y: h * 0.56, radius: 22, triggered: false },
+          { x: w * 0.5, y: h * 0.34, radius: 24, triggered: false },
+          { x: w * 0.78, y: h * 0.56, radius: 22, triggered: false },
+        ];
+      }
     }
 
     bindEvents() {
@@ -587,10 +593,12 @@
           this.nodeTimer = Math.max(1.1, 2.6 - this.sector * 0.15);
         }
 
-        this.blightTimer -= dt;
-        if (this.blightTimer <= 0) {
-          this.spawnBlight();
-          this.blightTimer = Math.max(1.8, 3.6 - this.sector * 0.2);
+        if (this.sector >= 3) {
+          this.blightTimer -= dt;
+          if (this.blightTimer <= 0) {
+            this.spawnBlight();
+            this.blightTimer = Math.max(1.8, 3.6 - this.sector * 0.2);
+          }
         }
       }
 
