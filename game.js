@@ -78,7 +78,7 @@
       this.feedbackTimer = 0;
       this.shakeTime = 0;
       this.audioCtx = null;
-      for (const z of this.deadZones) {
+      for (const z of this.deadZones || []) {
         z.triggered = false;
       }
       this.deadZoneHits = 0;
@@ -325,7 +325,7 @@
       this.feedbackTimer = 0;
       this.shakeTime = 0;
       this.audioCtx = null;
-      for (const z of this.deadZones) {
+      for (const z of this.deadZones || []) {
         z.triggered = false;
       }
       this.pulses = [];
@@ -375,7 +375,7 @@
       this.pulses = [];
       this.blights = [];
       this.deadZoneHits = 0;
-      for (const z of this.deadZones) {
+      for (const z of this.deadZones || []) {
         z.triggered = false;
       }
       this.initEnvironment();
