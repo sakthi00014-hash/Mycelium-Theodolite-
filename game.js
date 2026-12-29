@@ -71,6 +71,7 @@
       this.envRoots = [];
       this.envMushrooms = [];
       this.envChasms = [];
+      this.bumpers = [];
 
       // Spawners
       this.nodeTimer = 0;
@@ -129,6 +130,15 @@
           hue: Math.random() < 0.5 ? "#00f5d4" : "#38ef7d",
         });
       }
+
+      // Generate angled bumper walls for laser reflection
+      const w = this.width;
+      const h = this.height;
+      this.bumpers = [
+        { x1: w * 0.14, y1: h * 0.42, x2: w * 0.28, y2: h * 0.28 },
+        { x1: w * 0.72, y1: h * 0.28, x2: w * 0.86, y2: h * 0.42 },
+        { x1: w * 0.38, y1: h * 0.2, x2: w * 0.62, y2: h * 0.2 },
+      ];
     }
 
     bindEvents() {
@@ -537,6 +547,39 @@
       }
     }
 
+    castRayToBumpers(ox, oy, dx, dy, maxDist) {
+      let closestT = maxDist;
+      let hitPoint = null;
+      let hitNormal = null;
+
+      for (const b of this.bumpers) {
+        const sx = b.x2 - b.x1;
+        const sy = b.y2 - b.y1;
+        const denom = dx * sy - dy * sx;
+        if (Math.abs(denom) < 1e-6) continue;
+
+        const qpx = b.x1 - ox;
+        const qpy = b.y1 - oy;
+        const t = (qpx * sy - qpy * sx) / denom;
+        const u = (qpx * dy - qpy * dx) / denom;
+
+        if (t > 0.5 && t < closestT && u >= 0 && u <= 1) {
+          closestT = t;
+          hitPoint = { x: ox + dx * t, y: oy + dy * t };
+          const len = Math.hypot(sx, sy) || 1;
+          let nx = -sy / len;
+          let ny = sx / len;
+          if (dx * nx + dy * ny > 0) {
+            nx = -nx;
+            ny = -ny;
+          }
+          hitNormal = { x: nx, y: ny };
+        }
+      }
+
+      return { hitPoint, hitNormal };
+    }
+
     draw() {
       ctx.clearRect(0, 0, this.width, this.height);
       this.drawEnvironment();
@@ -573,42 +616,74 @@
         ctx.restore();
       }
 
-      // Glowing theodolite laser beam
+      // Angled bumper walls
+      for (const b of this.bumpers) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(0, 245, 212, 0.35)";
+        ctx.lineWidth = 8;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        ctx.lineTo(b.x2, b.y2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#80ffea";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        ctx.lineTo(b.x2, b.y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Glowing theodolite laser beam with bumper reflections
       if (this.state === GAME_STATE.PLAYING) {
-        const beamLen = Math.max(this.width, this.height) * 1.2;
-        const startX = this.station.x + Math.cos(this.station.angle) * (this.station.radius + 6);
-        const startY = this.station.y + Math.sin(this.station.angle) * (this.station.radius + 6);
-        const endX = this.station.x + Math.cos(this.station.angle) * beamLen;
-        const endY = this.station.y + Math.sin(this.station.angle) * beamLen;
+        const beamLen = Math.max(this.width, this.height) * 1.4;
+        let ox = this.station.x + Math.cos(this.station.angle) * (this.station.radius + 6);
+        let oy = this.station.y + Math.sin(this.station.angle) * (this.station.radius + 6);
+        let dx = Math.cos(this.station.angle);
+        let dy = Math.sin(this.station.angle);
 
         ctx.save();
-        // Outer laser glow
-        ctx.strokeStyle = "rgba(0, 245, 212, 0.25)";
-        ctx.lineWidth = 6;
-        ctx.shadowColor = "#00f5d4";
-        ctx.shadowBlur = 16;
-        ctx.beginPath();
-        ctx.moveTo(startX, startY);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
+        for (let bounce = 0; bounce < 4; bounce++) {
+          const { hitPoint, hitNormal } = this.castRayToBumpers(ox, oy, dx, dy, beamLen);
+          const endX = hitPoint ? hitPoint.x : ox + dx * beamLen;
+          const endY = hitPoint ? hitPoint.y : oy + dy * beamLen;
 
-        // Crisp inner core
-        ctx.shadowBlur = 6;
-        ctx.strokeStyle = "rgba(180, 255, 245, 0.85)";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(startX, startY);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
+          // Outer laser glow
+          ctx.strokeStyle = "rgba(0, 245, 212, 0.25)";
+          ctx.lineWidth = 6;
+          ctx.shadowColor = "#00f5d4";
+          ctx.shadowBlur = 16;
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(endX, endY);
+          ctx.stroke();
 
-        // Directional reticle marker along the beam
-        const markerDist = 140;
-        const mx = this.station.x + Math.cos(this.station.angle) * markerDist;
-        const my = this.station.y + Math.sin(this.station.angle) * markerDist;
-        ctx.fillStyle = "#00f5d4";
-        ctx.beginPath();
-        ctx.arc(mx, my, 3, 0, Math.PI * 2);
-        ctx.fill();
+          // Crisp inner core
+          ctx.shadowBlur = 6;
+          ctx.strokeStyle = "rgba(180, 255, 245, 0.85)";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(endX, endY);
+          ctx.stroke();
+
+          if (!hitPoint) break;
+
+          // Reflection spark
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(hitPoint.x, hitPoint.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Reflect direction: r = d - 2(d·n)n
+          const dot = dx * hitNormal.x + dy * hitNormal.y;
+          dx = dx - 2 * dot * hitNormal.x;
+          dy = dy - 2 * dot * hitNormal.y;
+          ox = hitPoint.x;
+          oy = hitPoint.y;
+        }
         ctx.restore();
       }
 
