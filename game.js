@@ -530,8 +530,29 @@
             this.sector = 1 + Math.floor(this.links / 8);
             if (this.sector > prevSector) {
               this.initEnvironment();
-              this.spawnNode();
-              this.spawnNode();
+              // Spawn dual receiver targets for Level 2+
+              this.nodes.push(
+                {
+                  x: this.width * 0.2,
+                  y: this.height * 0.3,
+                  radius: 20,
+                  isGolden: false,
+                  isReceiver: true,
+                  linked: false,
+                  pulsePhase: 0,
+                  life: 999,
+                },
+                {
+                  x: this.width * 0.8,
+                  y: this.height * 0.3,
+                  radius: 20,
+                  isGolden: false,
+                  isReceiver: true,
+                  linked: false,
+                  pulsePhase: Math.PI,
+                  life: 999,
+                }
+              );
             }
             if (this.links === 1) {
               this.feedbackText = "LEVEL 1 COMPLETE — NETWORK LINKED!";
@@ -638,6 +659,8 @@
       if (this.sector === 1 && this.links === 0) {
         instructionEl.innerHTML =
           "<strong>TUTORIAL:</strong> Aim at an angled bumper wall so the <strong>reflected laser</strong> locks onto the <strong>Violet Receiver</strong>!";
+      } else if (this.sector >= 2 && receiverCount >= 2) {
+        instructionEl.innerHTML = `<strong>LEVEL ${this.sector}:</strong> Connect <strong>both Violet Receivers</strong> using laser rebounds! • Avoid <strong>✕ Dead Zones</strong> (${this.deadZoneHits}/3)`;
       } else {
         instructionEl.innerHTML = `Aim with <strong>Mouse</strong> or <strong>A / D</strong> • Bounce laser off bumpers to lock <strong>Violet Receivers</strong> • Avoid <strong>✕ Dead Zones</strong> (${this.deadZoneHits}/3)`;
       }
