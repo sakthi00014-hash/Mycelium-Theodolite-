@@ -65,6 +65,7 @@
       this.nodes = [];
       this.blights = [];
       this.hyphae = [];
+      this.linkedAnchors = [];
       this.particles = [];
 
       // Environment props
@@ -199,6 +200,7 @@
       this.nodes = [];
       this.blights = [];
       this.hyphae = [];
+      this.linkedAnchors = [];
       this.particles = [];
       this.nodeTimer = 0.4;
       this.blightTimer = 2.0;
@@ -269,6 +271,47 @@
       });
 
       this.spawnParticles(x, y, "#00f5d4", 6, 90);
+    }
+
+    addHyphaeConnection(x, y, isGolden) {
+      const color = isGolden ? "#ffb703" : "#38ef7d";
+
+      // Connect from station to the newly linked fungal structure
+      this.hyphae.push({
+        x1: this.station.x,
+        y1: this.station.y,
+        x2: x,
+        y2: y,
+        alpha: 0.9,
+        color,
+      });
+
+      // Also connect to the nearest previously linked fungal structure
+      if (this.linkedAnchors.length > 0) {
+        let nearest = this.linkedAnchors[0];
+        let minDist = Math.hypot(x - nearest.x, y - nearest.y);
+        for (let i = 1; i < this.linkedAnchors.length; i++) {
+          const a = this.linkedAnchors[i];
+          const d = Math.hypot(x - a.x, y - a.y);
+          if (d < minDist) {
+            minDist = d;
+            nearest = a;
+          }
+        }
+        this.hyphae.push({
+          x1: nearest.x,
+          y1: nearest.y,
+          x2: x,
+          y2: y,
+          alpha: 0.85,
+          color: "#00f5d4",
+        });
+      }
+
+      this.linkedAnchors.push({ x, y });
+      if (this.linkedAnchors.length > 24) {
+        this.linkedAnchors.shift();
+      }
     }
 
     spawnNode() {
@@ -371,16 +414,7 @@
             this.score += n.isGolden ? 50 : 20;
             this.sector = 1 + Math.floor(this.links / 8);
 
-            // Add glowing hyphae connection
-            this.hyphae.push({
-              x1: this.station.x,
-              y1: this.station.y,
-              x2: n.x,
-              y2: n.y,
-              alpha: 0.85,
-              color: n.isGolden ? "#ffb703" : "#38ef7d",
-            });
-
+            this.addHyphaeConnection(n.x, n.y, n.isGolden);
             this.spawnParticles(n.x, n.y, n.isGolden ? "#ffb703" : "#38ef7d", 16, 150);
             this.nodes.splice(j, 1);
             this.pulses.splice(i, 1);
@@ -426,14 +460,7 @@
             this.links += 1;
             this.score += n.isGolden ? 50 : 20;
             this.sector = 1 + Math.floor(this.links / 8);
-            this.hyphae.push({
-              x1: this.station.x,
-              y1: this.station.y,
-              x2: n.x,
-              y2: n.y,
-              alpha: 0.85,
-              color: n.isGolden ? "#ffb703" : "#38ef7d",
-            });
+            this.addHyphaeConnection(n.x, n.y, n.isGolden);
             this.spawnParticles(n.x, n.y, n.isGolden ? "#ffb703" : "#38ef7d", 16, 150);
             this.nodes.splice(i, 1);
             continue;
@@ -468,12 +495,14 @@
         }
       }
 
-      // Fade hyphae
+      // Gently settle hyphae to a persistent ambient glow
       for (let i = this.hyphae.length - 1; i >= 0; i--) {
-        this.hyphae[i].alpha -= dt * 0.14;
-        if (this.hyphae[i].alpha <= 0) {
-          this.hyphae.splice(i, 1);
+        if (this.hyphae[i].alpha > 0.45) {
+          this.hyphae[i].alpha = Math.max(0.45, this.hyphae[i].alpha - dt * 0.12);
         }
+      }
+      if (this.hyphae.length > 48) {
+        this.hyphae.splice(0, this.hyphae.length - 48);
       }
 
       // Update particles
@@ -668,16 +697,29 @@
         ctx.stroke();
       }
 
-      // Hyphae network lines
+      // Glowing hyphae network paths
       for (const h of this.hyphae) {
         ctx.save();
         ctx.globalAlpha = h.alpha;
-        ctx.strokeStyle = h.color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(h.x1, h.y1);
         const midX = (h.x1 + h.x2) / 2 + Math.sin(h.y2) * 18;
         const midY = (h.y1 + h.y2) / 2;
+
+        // Outer bioluminescent glow
+        ctx.strokeStyle = h.color;
+        ctx.lineWidth = 4.5;
+        ctx.shadowColor = h.color;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(h.x1, h.y1);
+        ctx.quadraticCurveTo(midX, midY, h.x2, h.y2);
+        ctx.stroke();
+
+        // Bright inner filament
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "#d8fff6";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(h.x1, h.y1);
         ctx.quadraticCurveTo(midX, midY, h.x2, h.y2);
         ctx.stroke();
         ctx.restore();
