@@ -59,6 +59,15 @@
       this.links = 0;
       this.sector = 1;
       this.integrity = 100;
+      this.deadZoneHits = 0;
+      this.feedbackText = "";
+      this.feedbackTimer = 0;
+      for (const z of this.deadZones) {
+        z.triggered = false;
+      }
+      this.deadZoneHits = 0;
+      this.feedbackText = "";
+      this.feedbackTimer = 0;
 
       // Entities
       this.pulses = [];
@@ -73,6 +82,7 @@
       this.envMushrooms = [];
       this.envChasms = [];
       this.bumpers = [];
+      this.deadZones = [];
 
       // Spawners
       this.nodeTimer = 0;
@@ -140,6 +150,13 @@
         { x1: w * 0.72, y1: h * 0.28, x2: w * 0.86, y2: h * 0.42 },
         { x1: w * 0.38, y1: h * 0.2, x2: w * 0.62, y2: h * 0.2 },
       ];
+
+      // Generate dormant spore dead-end zones
+      this.deadZones = [
+        { x: w * 0.22, y: h * 0.56, radius: 22, triggered: false },
+        { x: w * 0.5, y: h * 0.34, radius: 24, triggered: false },
+        { x: w * 0.78, y: h * 0.56, radius: 22, triggered: false },
+      ];
     }
 
     bindEvents() {
@@ -196,6 +213,12 @@
       this.links = 0;
       this.sector = 1;
       this.integrity = 100;
+      this.deadZoneHits = 0;
+      this.feedbackText = "";
+      this.feedbackTimer = 0;
+      for (const z of this.deadZones) {
+        z.triggered = false;
+      }
       this.pulses = [];
       this.nodes = [];
       this.blights = [];
@@ -480,6 +503,31 @@
         }
       }
 
+      // Check laser contact with dormant spore dead-end zones
+      if (this.feedbackTimer > 0) {
+        this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
+      }
+      for (const z of this.deadZones) {
+        if (z.triggered) continue;
+        for (const seg of laserSegments) {
+          if (this.pointToSegmentDistance(z.x, z.y, seg.x1, seg.y1, seg.x2, seg.y2) <= z.radius) {
+            z.triggered = true;
+            this.deadZoneHits += 1;
+            this.spawnParticles(z.x, z.y, "#ff4d6d", 18, 160);
+            this.feedbackText = `DORMANT SPORE TRIGGERED (${this.deadZoneHits}/3)`;
+            this.feedbackTimer = 2.0;
+
+            if (this.deadZoneHits >= 3) {
+              this.feedbackText = "DEAD-END OVERLOAD — ATTEMPT FAILED";
+              this.updateHUD();
+              this.gameOver();
+              return;
+            }
+            break;
+          }
+        }
+      }
+
       // Update blights
       for (let i = this.blights.length - 1; i >= 0; i--) {
         const b = this.blights[i];
@@ -731,6 +779,30 @@
         ctx.restore();
       }
 
+      // Dormant spore dead-end zones
+      for (const z of this.deadZones) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, z.radius + 5, 0, Math.PI * 2);
+        ctx.fillStyle = z.triggered ? "rgba(255, 77, 109, 0.35)" : "rgba(255, 107, 53, 0.16)";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
+        ctx.fillStyle = z.triggered ? "#4a121e" : "#221318";
+        ctx.strokeStyle = z.triggered ? "#ff4d6d" : "#ff6b35";
+        ctx.lineWidth = 2;
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = z.triggered ? "#ff4d6d" : "#ff9f68";
+        ctx.font = "bold 11px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("✕", z.x, z.y);
+        ctx.restore();
+      }
+
       // Angled bumper walls
       for (const b of this.bumpers) {
         ctx.save();
@@ -915,6 +987,19 @@
       ctx.fillStyle = "#38ef7d";
       ctx.fill();
       ctx.restore();
+
+      // Feedback banner for dead-end zone hits
+      if (this.feedbackTimer > 0 && this.feedbackText) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, this.feedbackTimer);
+        ctx.font = "bold 15px Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ff4d6d";
+        ctx.shadowColor = "rgba(255, 77, 109, 0.6)";
+        ctx.shadowBlur = 10;
+        ctx.fillText(this.feedbackText, this.width / 2, 92);
+        ctx.restore();
+      }
     }
 
     loop(timestamp) {
