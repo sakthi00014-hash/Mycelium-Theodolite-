@@ -33,7 +33,9 @@
   const resumeBtn = document.getElementById("resume-btn");
   const nextLevelBtn = document.getElementById("next-level-btn");
   const restartPauseBtn = document.getElementById("restart-pause-btn");
+  const menuPauseBtn = document.getElementById("menu-pause-btn");
   const restartBtn = document.getElementById("restart-btn");
+  const menuGameoverBtn = document.getElementById("menu-gameover-btn");
 
   const GAME_STATE = {
     MENU: "MENU",
@@ -74,6 +76,8 @@
       this.feedbackText = "";
       this.feedbackColor = "#ff4d6d";
       this.feedbackTimer = 0;
+      this.shakeTime = 0;
+      this.audioCtx = null;
       for (const z of this.deadZones) {
         z.triggered = false;
       }
@@ -82,6 +86,8 @@
       this.feedbackText = "";
       this.feedbackColor = "#ff4d6d";
       this.feedbackTimer = 0;
+      this.shakeTime = 0;
+      this.audioCtx = null;
 
       // Entities
       this.pulses = [];
@@ -222,6 +228,10 @@
           if (this.state === GAME_STATE.PLAYING) this.pause();
           else if (this.state === GAME_STATE.PAUSED) this.resume();
         }
+
+        if (e.code === "KeyR" && (this.state === GAME_STATE.PLAYING || this.state === GAME_STATE.PAUSED || this.state === GAME_STATE.GAME_OVER)) {
+          this.start();
+        }
       });
 
       window.addEventListener("keyup", (e) => {
@@ -237,7 +247,70 @@
       resumeBtn.addEventListener("click", () => this.resume());
       nextLevelBtn.addEventListener("click", () => this.startLevel2());
       restartPauseBtn.addEventListener("click", () => this.start());
+      menuPauseBtn.addEventListener("click", () => this.returnToMenu());
       restartBtn.addEventListener("click", () => this.start());
+      menuGameoverBtn.addEventListener("click", () => this.returnToMenu());
+    }
+
+    playSound(type) {
+      try {
+        if (!this.audioCtx) {
+          this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.audioCtx.state === "suspended") {
+          this.audioCtx.resume();
+        }
+        const now = this.audioCtx.currentTime;
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+
+        if (type === "pulse") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(240, now + 0.12);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        } else if (type === "link") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.18);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          osc.start(now);
+          osc.stop(now + 0.2);
+        } else if (type === "hazard") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(75, now + 0.22);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        } else if (type === "levelComplete") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.1);
+          osc.frequency.setValueAtTime(783.99, now + 0.2);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          osc.start(now);
+          osc.stop(now + 0.38);
+        }
+      } catch (_) {
+        // Ignore audio errors if blocked by browser policy
+      }
+    }
+
+    returnToMenu() {
+      this.state = GAME_STATE.MENU;
+      pauseScreen.classList.remove("active");
+      levelCompleteScreen.classList.remove("active");
+      gameoverScreen.classList.remove("active");
+      startScreen.classList.add("active");
     }
 
     start() {
@@ -250,6 +323,8 @@
       this.feedbackText = "";
       this.feedbackColor = "#ff4d6d";
       this.feedbackTimer = 0;
+      this.shakeTime = 0;
+      this.audioCtx = null;
       for (const z of this.deadZones) {
         z.triggered = false;
       }
@@ -286,6 +361,7 @@
 
     showLevelComplete() {
       this.state = GAME_STATE.LEVEL_COMPLETE;
+      this.playSound("levelComplete");
       lcTitleEl.textContent = `Level ${this.sector} Complete!`;
       lcScoreEl.textContent = this.score;
       lcLinksEl.textContent = this.links;
@@ -384,6 +460,7 @@
       });
 
       this.spawnParticles(x, y, "#00f5d4", 6, 90);
+      this.playSound("pulse");
     }
 
     addHyphaeConnection(x, y, isGolden) {
@@ -487,6 +564,10 @@
 
     update(dt) {
       this.elapsedTime += dt;
+
+      if (this.shakeTime > 0) {
+        this.shakeTime = Math.max(0, this.shakeTime - dt);
+      }
 
       // Fine-tune azimuth with keyboard
       const turnSpeed = 1.9;
@@ -644,6 +725,8 @@
           if (this.pointToSegmentDistance(z.x, z.y, seg.x1, seg.y1, seg.x2, seg.y2) <= z.radius) {
             z.triggered = true;
             this.deadZoneHits += 1;
+            this.shakeTime = 0.25;
+            this.playSound("hazard");
             this.spawnParticles(z.x, z.y, "#ff4d6d", 18, 160);
             this.feedbackText = `DORMANT SPORE TRIGGERED (${this.deadZoneHits}/3)`;
             this.feedbackColor = "#ff4d6d";
@@ -879,6 +962,11 @@
     }
 
     draw() {
+      ctx.save();
+      if (this.shakeTime > 0) {
+        const mag = 6 * (this.shakeTime / 0.25);
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
       ctx.clearRect(0, 0, this.width, this.height);
       this.drawEnvironment();
 
@@ -1150,6 +1238,7 @@
         ctx.fillText(this.feedbackText, this.width / 2, 92);
         ctx.restore();
       }
+      ctx.restore();
     }
 
     loop(timestamp) {
