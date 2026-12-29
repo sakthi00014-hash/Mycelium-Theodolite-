@@ -533,7 +533,7 @@
       const dx = targetX - x;
       const dy = targetY - y;
       const len = Math.hypot(dx, dy) || 1;
-      const speed = 55 + this.sector * 10 + Math.random() * 25;
+      const speed = 35 + this.sector * 6 + Math.random() * 15;
 
       this.blights.push({
         x,
@@ -590,7 +590,7 @@
         this.blightTimer -= dt;
         if (this.blightTimer <= 0) {
           this.spawnBlight();
-          this.blightTimer = Math.max(0.85, 2.8 - this.sector * 0.22);
+          this.blightTimer = Math.max(1.8, 3.6 - this.sector * 0.2);
         }
       }
 
@@ -659,7 +659,7 @@
 
         n.aligned = aligned;
         if (aligned) {
-          n.lockProgress = (n.lockProgress || 0) + dt * 2.2;
+          n.lockProgress = (n.lockProgress || 0) + dt * 3.0;
           if (n.lockProgress >= 1) {
             const prevSector = this.sector;
             this.links += 1;
@@ -717,7 +717,7 @@
       if (this.feedbackTimer > 0) {
         this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
       }
-      const cycleActive = this.sector === 1 || (this.elapsedTime % 4.0) < 2.2;
+      const cycleActive = this.sector === 1 || (this.elapsedTime % 4.0) < 1.4;
       for (const z of this.deadZones) {
         z.active = cycleActive;
         if (z.triggered || !z.active) continue;
