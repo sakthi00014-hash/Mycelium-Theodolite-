@@ -573,12 +573,14 @@
         }
       }
 
-      // Check laser contact with dormant spore dead-end zones
+      // Check laser contact with dormant spore dead-end zones (cycling in Level 2+)
       if (this.feedbackTimer > 0) {
         this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
       }
+      const cycleActive = this.sector === 1 || (this.elapsedTime % 4.0) < 2.2;
       for (const z of this.deadZones) {
-        if (z.triggered) continue;
+        z.active = cycleActive;
+        if (z.triggered || !z.active) continue;
         for (const seg of laserSegments) {
           if (this.pointToSegmentDistance(z.x, z.y, seg.x1, seg.y1, seg.x2, seg.y2) <= z.radius) {
             z.triggered = true;
@@ -866,9 +868,11 @@
         ctx.restore();
       }
 
-      // Dormant spore dead-end zones
+      // Dormant spore dead-end zones (cycling hazard in Level 2+)
       for (const z of this.deadZones) {
+        const isActive = z.active !== false;
         ctx.save();
+        ctx.globalAlpha = isActive ? 1 : 0.32;
         ctx.beginPath();
         ctx.arc(z.x, z.y, z.radius + 5, 0, Math.PI * 2);
         ctx.fillStyle = z.triggered ? "rgba(255, 77, 109, 0.35)" : "rgba(255, 107, 53, 0.16)";
