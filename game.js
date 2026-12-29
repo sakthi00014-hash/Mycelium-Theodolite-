@@ -18,7 +18,12 @@
   // Overlays & buttons
   const startScreen = document.getElementById("start-screen");
   const pauseScreen = document.getElementById("pause-screen");
+  const levelCompleteScreen = document.getElementById("level-complete-screen");
   const gameoverScreen = document.getElementById("gameover-screen");
+  const lcTitleEl = document.getElementById("lc-title");
+  const lcScoreEl = document.getElementById("lc-score");
+  const lcLinksEl = document.getElementById("lc-links");
+  const lcTimeEl = document.getElementById("lc-time");
   const finalScoreEl = document.getElementById("final-score");
   const finalLinksEl = document.getElementById("final-links");
   const finalSectorEl = document.getElementById("final-sector");
@@ -26,6 +31,7 @@
   const startBtn = document.getElementById("start-btn");
   const pauseBtn = document.getElementById("pause-btn");
   const resumeBtn = document.getElementById("resume-btn");
+  const nextLevelBtn = document.getElementById("next-level-btn");
   const restartPauseBtn = document.getElementById("restart-pause-btn");
   const restartBtn = document.getElementById("restart-btn");
 
@@ -33,6 +39,7 @@
     MENU: "MENU",
     PLAYING: "PLAYING",
     PAUSED: "PAUSED",
+    LEVEL_COMPLETE: "LEVEL_COMPLETE",
     GAME_OVER: "GAME_OVER",
   };
 
@@ -228,6 +235,7 @@
         else if (this.state === GAME_STATE.PAUSED) this.resume();
       });
       resumeBtn.addEventListener("click", () => this.resume());
+      nextLevelBtn.addEventListener("click", () => this.startLevel2());
       restartPauseBtn.addEventListener("click", () => this.start());
       restartBtn.addEventListener("click", () => this.start());
     }
@@ -271,7 +279,55 @@
       this.state = GAME_STATE.PLAYING;
       startScreen.classList.remove("active");
       pauseScreen.classList.remove("active");
+      levelCompleteScreen.classList.remove("active");
       gameoverScreen.classList.remove("active");
+      this.updateHUD();
+    }
+
+    showLevelComplete() {
+      this.state = GAME_STATE.LEVEL_COMPLETE;
+      lcTitleEl.textContent = `Level ${this.sector} Complete!`;
+      lcScoreEl.textContent = this.score;
+      lcLinksEl.textContent = this.links;
+      lcTimeEl.textContent = timerEl.textContent;
+      levelCompleteScreen.classList.add("active");
+    }
+
+    startLevel2() {
+      this.sector = 2;
+      this.nodes = [];
+      this.pulses = [];
+      this.blights = [];
+      this.deadZoneHits = 0;
+      for (const z of this.deadZones) {
+        z.triggered = false;
+      }
+      this.initEnvironment();
+      this.nodes.push(
+        {
+          x: this.width * 0.2,
+          y: this.height * 0.3,
+          radius: 20,
+          isGolden: false,
+          isReceiver: true,
+          linked: false,
+          pulsePhase: 0,
+          life: 999,
+        },
+        {
+          x: this.width * 0.8,
+          y: this.height * 0.3,
+          radius: 20,
+          isGolden: false,
+          isReceiver: true,
+          linked: false,
+          pulsePhase: Math.PI,
+          life: 999,
+        }
+      );
+      levelCompleteScreen.classList.remove("active");
+      this.state = GAME_STATE.PLAYING;
+      this.lastTime = performance.now();
       this.updateHUD();
     }
 
@@ -554,10 +610,13 @@
                 }
               );
             }
-            if (this.links === 1) {
-              this.feedbackText = "LEVEL 1 COMPLETE — NETWORK LINKED!";
-              this.feedbackColor = "#38ef7d";
-              this.feedbackTimer = 2.6;
+            if (this.links === 1 && prevSector === 1) {
+              this.addHyphaeConnection(n.x, n.y, n.isGolden || n.isReceiver);
+              this.spawnParticles(n.x, n.y, "#38ef7d", 20, 160);
+              this.nodes.splice(i, 1);
+              this.updateHUD();
+              this.showLevelComplete();
+              return;
             }
             this.addHyphaeConnection(n.x, n.y, n.isGolden || n.isReceiver);
             this.spawnParticles(n.x, n.y, n.isReceiver ? "#a855f7" : n.isGolden ? "#ffb703" : "#38ef7d", 16, 150);
