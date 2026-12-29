@@ -65,6 +65,7 @@
       this.deadZoneHits = 0;
       this.elapsedTime = 0;
       this.feedbackText = "";
+      this.feedbackColor = "#ff4d6d";
       this.feedbackTimer = 0;
       for (const z of this.deadZones) {
         z.triggered = false;
@@ -72,6 +73,7 @@
       this.deadZoneHits = 0;
       this.elapsedTime = 0;
       this.feedbackText = "";
+      this.feedbackColor = "#ff4d6d";
       this.feedbackTimer = 0;
 
       // Entities
@@ -227,6 +229,7 @@
       this.deadZoneHits = 0;
       this.elapsedTime = 0;
       this.feedbackText = "";
+      this.feedbackColor = "#ff4d6d";
       this.feedbackTimer = 0;
       for (const z of this.deadZones) {
         z.triggered = false;
@@ -513,6 +516,11 @@
             this.links += 1;
             this.score += n.isReceiver ? 75 : n.isGolden ? 50 : 20;
             this.sector = 1 + Math.floor(this.links / 8);
+            if (this.links === 1) {
+              this.feedbackText = "LEVEL 1 COMPLETE — NETWORK LINKED!";
+              this.feedbackColor = "#38ef7d";
+              this.feedbackTimer = 2.6;
+            }
             this.addHyphaeConnection(n.x, n.y, n.isGolden || n.isReceiver);
             this.spawnParticles(n.x, n.y, n.isReceiver ? "#a855f7" : n.isGolden ? "#ffb703" : "#38ef7d", 16, 150);
             this.nodes.splice(i, 1);
@@ -539,6 +547,7 @@
             this.deadZoneHits += 1;
             this.spawnParticles(z.x, z.y, "#ff4d6d", 18, 160);
             this.feedbackText = `DORMANT SPORE TRIGGERED (${this.deadZoneHits}/3)`;
+            this.feedbackColor = "#ff4d6d";
             this.feedbackTimer = 2.0;
 
             if (this.deadZoneHits >= 3) {
@@ -1032,8 +1041,8 @@
         ctx.globalAlpha = Math.min(1, this.feedbackTimer);
         ctx.font = "bold 15px Consolas, monospace";
         ctx.textAlign = "center";
-        ctx.fillStyle = "#ff4d6d";
-        ctx.shadowColor = "rgba(255, 77, 109, 0.6)";
+        ctx.fillStyle = this.feedbackColor || "#ff4d6d";
+        ctx.shadowColor = this.feedbackColor || "rgba(255, 77, 109, 0.6)";
         ctx.shadowBlur = 10;
         ctx.fillText(this.feedbackText, this.width / 2, 92);
         ctx.restore();
