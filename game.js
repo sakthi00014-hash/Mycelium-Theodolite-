@@ -1,0 +1,585 @@
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  // HUD elements
+  const scoreEl = document.getElementById("score-value");
+  const linksEl = document.getElementById("links-value");
+  const sectorEl = document.getElementById("sector-value");
+  const angleEl = document.getElementById("angle-value");
+  const rangeEl = document.getElementById("range-value");
+  const integrityFill = document.getElementById("integrity-fill");
+
+  // Overlays & buttons
+  const startScreen = document.getElementById("start-screen");
+  const pauseScreen = document.getElementById("pause-screen");
+  const gameoverScreen = document.getElementById("gameover-screen");
+  const finalScoreEl = document.getElementById("final-score");
+  const finalLinksEl = document.getElementById("final-links");
+  const finalSectorEl = document.getElementById("final-sector");
+
+  const startBtn = document.getElementById("start-btn");
+  const pauseBtn = document.getElementById("pause-btn");
+  const resumeBtn = document.getElementById("resume-btn");
+  const restartPauseBtn = document.getElementById("restart-pause-btn");
+  const restartBtn = document.getElementById("restart-btn");
+
+  const GAME_STATE = {
+    MENU: "MENU",
+    PLAYING: "PLAYING",
+    PAUSED: "PAUSED",
+    GAME_OVER: "GAME_OVER",
+  };
+
+  class MyceliumTheodoliteGame {
+    constructor() {
+      this.state = GAME_STATE.MENU;
+      this.width = window.innerWidth;
+      this.height = window.innerHeight;
+      this.lastTime = 0;
+
+      // Theodolite station
+      this.station = {
+        x: this.width / 2,
+        y: this.height - 76,
+        angle: -Math.PI / 2,
+        radius: 24,
+        cooldown: 0,
+        cooldownMax: 0.22,
+      };
+
+      // Pointer & keyboard state
+      this.pointer = { x: this.width / 2, y: this.height / 2 };
+      this.keys = { left: false, right: false };
+
+      // Game metrics
+      this.score = 0;
+      this.links = 0;
+      this.sector = 1;
+      this.integrity = 100;
+
+      // Entities
+      this.pulses = [];
+      this.nodes = [];
+      this.blights = [];
+      this.hyphae = [];
+      this.particles = [];
+
+      // Spawners
+      this.nodeTimer = 0;
+      this.blightTimer = 0;
+
+      this.resize();
+      this.bindEvents();
+      this.updateHUD();
+      requestAnimationFrame((t) => this.loop(t));
+    }
+
+    resize() {
+      const dpr = window.devicePixelRatio || 1;
+      this.width = window.innerWidth;
+      this.height = window.innerHeight;
+      canvas.width = Math.floor(this.width * dpr);
+      canvas.height = Math.floor(this.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      this.station.x = this.width / 2;
+      this.station.y = this.height - 76;
+    }
+
+    bindEvents() {
+      window.addEventListener("resize", () => this.resize());
+
+      canvas.addEventListener("mousemove", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        this.pointer.x = e.clientX - rect.left;
+        this.pointer.y = e.clientY - rect.top;
+        if (this.state === GAME_STATE.PLAYING) {
+          this.aimAtPointer();
+        }
+      });
+
+      canvas.addEventListener("mousedown", (e) => {
+        if (e.button === 0 && this.state === GAME_STATE.PLAYING) {
+          this.aimAtPointer();
+          this.firePulse();
+        }
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "KeyA" || e.code === "ArrowLeft") this.keys.left = true;
+        if (e.code === "KeyD" || e.code === "ArrowRight") this.keys.right = true;
+
+        if (e.code === "Space" && this.state === GAME_STATE.PLAYING) {
+          e.preventDefault();
+          this.firePulse();
+        }
+
+        if (e.code === "KeyP" || e.code === "Escape") {
+          if (this.state === GAME_STATE.PLAYING) this.pause();
+          else if (this.state === GAME_STATE.PAUSED) this.resume();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "KeyA" || e.code === "ArrowLeft") this.keys.left = false;
+        if (e.code === "KeyD" || e.code === "ArrowRight") this.keys.right = false;
+      });
+
+      startBtn.addEventListener("click", () => this.start());
+      pauseBtn.addEventListener("click", () => {
+        if (this.state === GAME_STATE.PLAYING) this.pause();
+        else if (this.state === GAME_STATE.PAUSED) this.resume();
+      });
+      resumeBtn.addEventListener("click", () => this.resume());
+      restartPauseBtn.addEventListener("click", () => this.start());
+      restartBtn.addEventListener("click", () => this.start());
+    }
+
+    start() {
+      this.score = 0;
+      this.links = 0;
+      this.sector = 1;
+      this.integrity = 100;
+      this.pulses = [];
+      this.nodes = [];
+      this.blights = [];
+      this.hyphae = [];
+      this.particles = [];
+      this.nodeTimer = 0.4;
+      this.blightTimer = 2.0;
+      this.station.angle = -Math.PI / 2;
+
+      // Seed initial fungal nodes
+      for (let i = 0; i < 4; i++) {
+        this.spawnNode();
+      }
+
+      this.state = GAME_STATE.PLAYING;
+      startScreen.classList.remove("active");
+      pauseScreen.classList.remove("active");
+      gameoverScreen.classList.remove("active");
+      this.updateHUD();
+    }
+
+    pause() {
+      this.state = GAME_STATE.PAUSED;
+      pauseScreen.classList.add("active");
+    }
+
+    resume() {
+      this.state = GAME_STATE.PLAYING;
+      pauseScreen.classList.remove("active");
+      this.lastTime = performance.now();
+    }
+
+    gameOver() {
+      this.state = GAME_STATE.GAME_OVER;
+      finalScoreEl.textContent = this.score;
+      finalLinksEl.textContent = this.links;
+      finalSectorEl.textContent = this.sector;
+      gameoverScreen.classList.add("active");
+    }
+
+    aimAtPointer() {
+      const dx = this.pointer.x - this.station.x;
+      const dy = this.pointer.y - this.station.y;
+      let angle = Math.atan2(dy, dx);
+      // Clamp to upper hemisphere (-170 deg to -10 deg)
+      const minAngle = -Math.PI + 0.15;
+      const maxAngle = -0.15;
+      if (angle > 0) {
+        angle = dx < 0 ? minAngle : maxAngle;
+      } else {
+        angle = Math.max(minAngle, Math.min(maxAngle, angle));
+      }
+      this.station.angle = angle;
+    }
+
+    firePulse() {
+      if (this.station.cooldown > 0) return;
+      this.station.cooldown = this.station.cooldownMax;
+
+      const speed = 640;
+      const muzzleDist = this.station.radius + 10;
+      const x = this.station.x + Math.cos(this.station.angle) * muzzleDist;
+      const y = this.station.y + Math.sin(this.station.angle) * muzzleDist;
+
+      this.pulses.push({
+        x,
+        y,
+        vx: Math.cos(this.station.angle) * speed,
+        vy: Math.sin(this.station.angle) * speed,
+        radius: 5,
+        life: 2.2,
+      });
+
+      this.spawnParticles(x, y, "#00f5d4", 6, 90);
+    }
+
+    spawnNode() {
+      const margin = 70;
+      const x = margin + Math.random() * Math.max(100, this.width - margin * 2);
+      const y = 90 + Math.random() * Math.max(120, this.height - 260);
+      const isGolden = Math.random() < 0.2;
+
+      this.nodes.push({
+        x,
+        y,
+        radius: isGolden ? 15 : 18,
+        isGolden,
+        linked: false,
+        pulsePhase: Math.random() * Math.PI * 2,
+        life: isGolden ? 9 : 16,
+      });
+    }
+
+    spawnBlight() {
+      const margin = 40;
+      const x = margin + Math.random() * Math.max(100, this.width - margin * 2);
+      const y = -20;
+      const targetX = this.station.x + (Math.random() - 0.5) * 120;
+      const targetY = this.station.y;
+      const dx = targetX - x;
+      const dy = targetY - y;
+      const len = Math.hypot(dx, dy) || 1;
+      const speed = 55 + this.sector * 10 + Math.random() * 25;
+
+      this.blights.push({
+        x,
+        y,
+        vx: (dx / len) * speed,
+        vy: (dy / len) * speed,
+        radius: 13,
+        wobble: Math.random() * Math.PI * 2,
+      });
+    }
+
+    spawnParticles(x, y, color, count, maxSpeed) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 20 + Math.random() * maxSpeed;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius: 1.5 + Math.random() * 2.5,
+          color,
+          alpha: 1,
+          decay: 1.4 + Math.random() * 1.2,
+        });
+      }
+    }
+
+    update(dt) {
+      // Fine-tune azimuth with keyboard
+      const turnSpeed = 1.9;
+      if (this.keys.left) this.station.angle -= turnSpeed * dt;
+      if (this.keys.right) this.station.angle += turnSpeed * dt;
+      this.station.angle = Math.max(-Math.PI + 0.15, Math.min(-0.15, this.station.angle));
+
+      if (this.station.cooldown > 0) {
+        this.station.cooldown = Math.max(0, this.station.cooldown - dt);
+      }
+
+      // Spawn timers
+      this.nodeTimer -= dt;
+      if (this.nodeTimer <= 0 && this.nodes.length < 7 + this.sector) {
+        this.spawnNode();
+        this.nodeTimer = Math.max(1.1, 2.6 - this.sector * 0.15);
+      }
+
+      this.blightTimer -= dt;
+      if (this.blightTimer <= 0) {
+        this.spawnBlight();
+        this.blightTimer = Math.max(0.85, 2.8 - this.sector * 0.22);
+      }
+
+      // Update pulses
+      for (let i = this.pulses.length - 1; i >= 0; i--) {
+        const p = this.pulses[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+
+        if (p.life <= 0 || p.x < -20 || p.x > this.width + 20 || p.y < -20) {
+          this.pulses.splice(i, 1);
+          continue;
+        }
+
+        // Check collision with fungal nodes
+        let hit = false;
+        for (let j = this.nodes.length - 1; j >= 0; j--) {
+          const n = this.nodes[j];
+          if (Math.hypot(p.x - n.x, p.y - n.y) <= p.radius + n.radius) {
+            this.links += 1;
+            this.score += n.isGolden ? 50 : 20;
+            this.sector = 1 + Math.floor(this.links / 8);
+
+            // Add glowing hyphae connection
+            this.hyphae.push({
+              x1: this.station.x,
+              y1: this.station.y,
+              x2: n.x,
+              y2: n.y,
+              alpha: 0.85,
+              color: n.isGolden ? "#ffb703" : "#38ef7d",
+            });
+
+            this.spawnParticles(n.x, n.y, n.isGolden ? "#ffb703" : "#38ef7d", 16, 150);
+            this.nodes.splice(j, 1);
+            this.pulses.splice(i, 1);
+            hit = true;
+            break;
+          }
+        }
+        if (hit) continue;
+
+        // Check collision with blight spores
+        for (let k = this.blights.length - 1; k >= 0; k--) {
+          const b = this.blights[k];
+          if (Math.hypot(p.x - b.x, p.y - b.y) <= p.radius + b.radius) {
+            this.score += 15;
+            this.spawnParticles(b.x, b.y, "#ff4d6d", 14, 140);
+            this.blights.splice(k, 1);
+            this.pulses.splice(i, 1);
+            break;
+          }
+        }
+      }
+
+      // Update nodes
+      for (let i = this.nodes.length - 1; i >= 0; i--) {
+        const n = this.nodes[i];
+        n.pulsePhase += dt * 3;
+        n.life -= dt;
+        if (n.life <= 0) {
+          this.nodes.splice(i, 1);
+        }
+      }
+
+      // Update blights
+      for (let i = this.blights.length - 1; i >= 0; i--) {
+        const b = this.blights[i];
+        b.wobble += dt * 4;
+        b.x += (b.vx + Math.sin(b.wobble) * 18) * dt;
+        b.y += b.vy * dt;
+
+        if (Math.hypot(b.x - this.station.x, b.y - this.station.y) <= b.radius + this.station.radius) {
+          this.integrity = Math.max(0, this.integrity - 20);
+          this.spawnParticles(this.station.x, this.station.y, "#ff4d6d", 20, 170);
+          this.blights.splice(i, 1);
+          if (this.integrity <= 0) {
+            this.updateHUD();
+            this.gameOver();
+            return;
+          }
+        } else if (b.y > this.height + 30) {
+          this.blights.splice(i, 1);
+        }
+      }
+
+      // Fade hyphae
+      for (let i = this.hyphae.length - 1; i >= 0; i--) {
+        this.hyphae[i].alpha -= dt * 0.14;
+        if (this.hyphae[i].alpha <= 0) {
+          this.hyphae.splice(i, 1);
+        }
+      }
+
+      // Update particles
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const pt = this.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.alpha -= pt.decay * dt;
+        if (pt.alpha <= 0) {
+          this.particles.splice(i, 1);
+        }
+      }
+
+      this.updateHUD();
+    }
+
+    updateHUD() {
+      scoreEl.textContent = this.score;
+      linksEl.textContent = this.links;
+      sectorEl.textContent = this.sector;
+
+      // Convert angle to survey azimuth (0° straight up, -90° left, +90° right)
+      const deg = ((this.station.angle + Math.PI / 2) * 180) / Math.PI;
+      angleEl.textContent = `${deg >= 0 ? "+" : ""}${deg.toFixed(1)}°`;
+
+      const rangeMeters = Math.round(
+        Math.hypot(this.pointer.x - this.station.x, this.pointer.y - this.station.y) * 0.25
+      );
+      rangeEl.textContent = `${rangeMeters}m`;
+
+      integrityFill.style.width = `${this.integrity}%`;
+      if (this.integrity <= 35) {
+        integrityFill.style.background = "linear-gradient(90deg, #ff4d6d, #ff758f)";
+      } else {
+        integrityFill.style.background = "linear-gradient(90deg, #38ef7d, #00f5d4)";
+      }
+    }
+
+    draw() {
+      ctx.clearRect(0, 0, this.width, this.height);
+
+      // Subtle survey grid
+      ctx.strokeStyle = "rgba(56, 239, 125, 0.05)";
+      ctx.lineWidth = 1;
+      const gridSize = 48;
+      for (let x = 0; x < this.width; x += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, this.height);
+        ctx.stroke();
+      }
+      for (let y = 0; y < this.height; y += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(this.width, y);
+        ctx.stroke();
+      }
+
+      // Hyphae network lines
+      for (const h of this.hyphae) {
+        ctx.save();
+        ctx.globalAlpha = h.alpha;
+        ctx.strokeStyle = h.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(h.x1, h.y1);
+        const midX = (h.x1 + h.x2) / 2 + Math.sin(h.y2) * 18;
+        const midY = (h.y1 + h.y2) / 2;
+        ctx.quadraticCurveTo(midX, midY, h.x2, h.y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Theodolite sightline
+      if (this.state === GAME_STATE.PLAYING) {
+        ctx.save();
+        ctx.setLineDash([6, 8]);
+        ctx.strokeStyle = "rgba(0, 245, 212, 0.32)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(this.station.x, this.station.y);
+        ctx.lineTo(
+          this.station.x + Math.cos(this.station.angle) * 900,
+          this.station.y + Math.sin(this.station.angle) * 900
+        );
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Fungal nodes
+      for (const n of this.nodes) {
+        const glow = 0.6 + Math.sin(n.pulsePhase) * 0.25;
+        const color = n.isGolden ? "#ffb703" : "#38ef7d";
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.radius + 6, 0, Math.PI * 2);
+        ctx.fillStyle = n.isGolden
+          ? `rgba(255, 183, 3, ${0.15 * glow})`
+          : `rgba(56, 239, 125, ${0.15 * glow})`;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.radius, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.radius * 0.45, 0, Math.PI * 2);
+        ctx.fillStyle = "#071210";
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Blight spores
+      for (const b of this.blights) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius + 4, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 77, 109, 0.2)";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#ff4d6d";
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Spore pulses
+      for (const p of this.pulses) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#00f5d4";
+        ctx.shadowColor = "#00f5d4";
+        ctx.shadowBlur = 12;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Particles
+      for (const pt of this.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pt.alpha);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Theodolite station
+      ctx.save();
+      ctx.translate(this.station.x, this.station.y);
+
+      // Base ring
+      ctx.beginPath();
+      ctx.arc(0, 0, this.station.radius + 8, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(0, 245, 212, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Rotating optical scope
+      ctx.rotate(this.station.angle);
+      ctx.fillStyle = "#162930";
+      ctx.strokeStyle = "#00f5d4";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-10, -8, 38, 16, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Core lens
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.fillStyle = "#38ef7d";
+      ctx.fill();
+      ctx.restore();
+    }
+
+    loop(timestamp) {
+      const dt = Math.min(0.05, (timestamp - this.lastTime) / 1000 || 0);
+      this.lastTime = timestamp;
+
+      if (this.state === GAME_STATE.PLAYING) {
+        this.update(dt);
+      }
+      this.draw();
+      requestAnimationFrame((t) => this.loop(t));
+    }
+  }
+
+  new MyceliumTheodoliteGame();
+})();

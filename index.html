@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mycelium Theodolite</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top HUD -->
+    <header id="hud">
+      <div class="hud-group">
+        <div class="hud-card">
+          <span class="hud-label">BIOMASS</span>
+          <span id="score-value" class="hud-value">0</span>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">LINKS</span>
+          <span id="links-value" class="hud-value">0</span>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">SECTOR</span>
+          <span id="sector-value" class="hud-value">1</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-card">
+          <span class="hud-label">AZIMUTH</span>
+          <span id="angle-value" class="hud-value">0.0°</span>
+        </div>
+        <div class="hud-card">
+          <span class="hud-label">RANGE</span>
+          <span id="range-value" class="hud-value">0m</span>
+        </div>
+        <div class="hud-card integrity-card">
+          <span class="hud-label">INTEGRITY</span>
+          <div class="integrity-bar">
+            <div id="integrity-fill"></div>
+          </div>
+        </div>
+        <button id="pause-btn" class="icon-btn" title="Pause (P)">⏸</button>
+      </div>
+    </header>
+
+    <!-- Start Overlay -->
+    <div id="start-screen" class="overlay active">
+      <div class="modal">
+        <div class="badge">SURVEY &amp; SPORE NETWORK</div>
+        <h1>Mycelium Theodolite</h1>
+        <p class="subtitle">
+          Aim the optical theodolite to survey bioluminescent fungal nodes,
+          extend your mycelium network, and neutralize drifting blight spores.
+        </p>
+        <div class="controls-grid">
+          <div class="control-item"><kbd>Mouse</kbd> Aim Sightline</div>
+          <div class="control-item"><kbd>Click</kbd> / <kbd>Space</kbd> Fire Spore Pulse</div>
+          <div class="control-item"><kbd>A</kbd> <kbd>D</kbd> Fine-Tune Azimuth</div>
+          <div class="control-item"><kbd>P</kbd> Pause Survey</div>
+        </div>
+        <button id="start-btn" class="primary-btn">Begin Survey</button>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-screen" class="overlay">
+      <div class="modal">
+        <h2>Survey Paused</h2>
+        <p class="subtitle">Theodolite optics locked.</p>
+        <div class="btn-row">
+          <button id="resume-btn" class="primary-btn">Resume</button>
+          <button id="restart-pause-btn" class="secondary-btn">Restart</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-screen" class="overlay">
+      <div class="modal">
+        <div class="badge danger">NETWORK COLLAPSED</div>
+        <h2>Survey Ended</h2>
+        <p class="subtitle">Blight overwhelmed the theodolite station.</p>
+        <div class="stats-summary">
+          <div class="stat-box">
+            <span class="hud-label">FINAL BIOMASS</span>
+            <span id="final-score" class="hud-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="hud-label">NODES LINKED</span>
+            <span id="final-links" class="hud-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="hud-label">SECTOR REACHED</span>
+            <span id="final-sector" class="hud-value">1</span>
+          </div>
+        </div>
+        <button id="restart-btn" class="primary-btn">New Survey</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
