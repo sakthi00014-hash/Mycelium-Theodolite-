@@ -573,19 +573,42 @@
         ctx.restore();
       }
 
-      // Theodolite sightline
+      // Glowing theodolite laser beam
       if (this.state === GAME_STATE.PLAYING) {
+        const beamLen = Math.max(this.width, this.height) * 1.2;
+        const startX = this.station.x + Math.cos(this.station.angle) * (this.station.radius + 6);
+        const startY = this.station.y + Math.sin(this.station.angle) * (this.station.radius + 6);
+        const endX = this.station.x + Math.cos(this.station.angle) * beamLen;
+        const endY = this.station.y + Math.sin(this.station.angle) * beamLen;
+
         ctx.save();
-        ctx.setLineDash([6, 8]);
-        ctx.strokeStyle = "rgba(0, 245, 212, 0.32)";
-        ctx.lineWidth = 1.5;
+        // Outer laser glow
+        ctx.strokeStyle = "rgba(0, 245, 212, 0.25)";
+        ctx.lineWidth = 6;
+        ctx.shadowColor = "#00f5d4";
+        ctx.shadowBlur = 16;
         ctx.beginPath();
-        ctx.moveTo(this.station.x, this.station.y);
-        ctx.lineTo(
-          this.station.x + Math.cos(this.station.angle) * 900,
-          this.station.y + Math.sin(this.station.angle) * 900
-        );
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(endX, endY);
         ctx.stroke();
+
+        // Crisp inner core
+        ctx.shadowBlur = 6;
+        ctx.strokeStyle = "rgba(180, 255, 245, 0.85)";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(endX, endY);
+        ctx.stroke();
+
+        // Directional reticle marker along the beam
+        const markerDist = 140;
+        const mx = this.station.x + Math.cos(this.station.angle) * markerDist;
+        const my = this.station.y + Math.sin(this.station.angle) * markerDist;
+        ctx.fillStyle = "#00f5d4";
+        ctx.beginPath();
+        ctx.arc(mx, my, 3, 0, Math.PI * 2);
+        ctx.fill();
         ctx.restore();
       }
 
