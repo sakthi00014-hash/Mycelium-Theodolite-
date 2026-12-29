@@ -149,6 +149,79 @@ body {
   pointer-events: auto;
 }
 
+/* Futuristic Start Screen */
+#start-screen {
+  background:
+    radial-gradient(circle at 50% 35%, rgba(0, 245, 212, 0.16), transparent 55%),
+    radial-gradient(circle at 20% 80%, rgba(56, 239, 125, 0.12), transparent 50%),
+    linear-gradient(180deg, #04090c 0%, #071318 60%, #040a0d 100%);
+  overflow: hidden;
+}
+
+.start-bg-grid {
+  position: absolute;
+  inset: -40px;
+  background-image:
+    linear-gradient(rgba(0, 245, 212, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 245, 212, 0.06) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(circle at center, black 35%, transparent 80%);
+  pointer-events: none;
+}
+
+.start-reticle {
+  position: absolute;
+  width: 560px;
+  height: 560px;
+  border-radius: 50%;
+  border: 1px dashed rgba(0, 245, 212, 0.22);
+  box-shadow: 0 0 60px rgba(0, 245, 212, 0.08) inset;
+  animation: spinSlow 28s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes spinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.start-modal {
+  position: relative;
+  background: linear-gradient(160deg, rgba(14, 28, 34, 0.92), rgba(7, 15, 19, 0.95));
+  border: 1px solid rgba(0, 245, 212, 0.28);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.75),
+    0 0 40px rgba(0, 245, 212, 0.12);
+}
+
+.corner-accent {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-color: var(--accent-cyan);
+  border-style: solid;
+  pointer-events: none;
+}
+.corner-accent.tl { top: -1px; left: -1px; border-width: 2px 0 0 2px; border-top-left-radius: 14px; }
+.corner-accent.tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; border-top-right-radius: 14px; }
+.corner-accent.bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; border-bottom-left-radius: 14px; }
+.corner-accent.br { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; border-bottom-right-radius: 14px; }
+
+.futuristic-title {
+  font-size: 2.35rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-shadow: 0 0 24px rgba(0, 245, 212, 0.25);
+}
+
+.start-cta {
+  width: 100%;
+  padding: 14px 28px;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .modal {
   background: linear-gradient(160deg, #0f1d23, #091216);
   border: 1px solid var(--border-subtle);
