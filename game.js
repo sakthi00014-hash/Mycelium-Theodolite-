@@ -609,7 +609,12 @@
       const secs = String(Math.floor(this.elapsedTime % 60)).padStart(2, "0");
       timerEl.textContent = `${mins}:${secs}`;
 
-      instructionEl.innerHTML = `Aim with <strong>Mouse</strong> or <strong>A / D</strong> • Bounce laser off bumpers to lock <strong>Violet Receivers</strong> • Avoid <strong>✕ Dead Zones</strong> (${this.deadZoneHits}/3)`;
+      if (this.sector === 1 && this.links === 0) {
+        instructionEl.innerHTML =
+          "<strong>TUTORIAL:</strong> Aim at an angled bumper wall so the <strong>reflected laser</strong> locks onto the <strong>Violet Receiver</strong>!";
+      } else {
+        instructionEl.innerHTML = `Aim with <strong>Mouse</strong> or <strong>A / D</strong> • Bounce laser off bumpers to lock <strong>Violet Receivers</strong> • Avoid <strong>✕ Dead Zones</strong> (${this.deadZoneHits}/3)`;
+      }
 
       // Convert angle to survey azimuth (0° straight up, -90° left, +90° right)
       const deg = ((this.station.angle + Math.PI / 2) * 180) / Math.PI;
