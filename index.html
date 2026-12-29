@@ -14,20 +14,28 @@
     <header id="hud">
       <div class="hud-group">
         <div class="hud-card">
+          <span class="hud-label">LEVEL</span>
+          <span id="sector-value" class="hud-value">1</span>
+        </div>
+        <div class="hud-card">
           <span class="hud-label">BIOMASS</span>
           <span id="score-value" class="hud-value">0</span>
         </div>
         <div class="hud-card">
-          <span class="hud-label">LINKS</span>
-          <span id="links-value" class="hud-value">0</span>
+          <span class="hud-label">TARGET STATUS</span>
+          <span id="target-status-value" class="hud-value">0 Active</span>
         </div>
         <div class="hud-card">
-          <span class="hud-label">SECTOR</span>
-          <span id="sector-value" class="hud-value">1</span>
+          <span class="hud-label">TIMER</span>
+          <span id="timer-value" class="hud-value">00:00</span>
         </div>
       </div>
 
       <div class="hud-group">
+        <div class="hud-card">
+          <span class="hud-label">LINKS</span>
+          <span id="links-value" class="hud-value">0</span>
+        </div>
         <div class="hud-card">
           <span class="hud-label">AZIMUTH</span>
           <span id="angle-value" class="hud-value">0.0°</span>
@@ -45,6 +53,11 @@
         <button id="pause-btn" class="icon-btn" title="Pause (P)">⏸</button>
       </div>
     </header>
+
+    <!-- Live Player Instruction Bar -->
+    <div id="hud-instruction">
+      Aim with <strong>Mouse</strong> or <strong>A / D</strong> • Bounce laser off bumpers to lock <strong>Violet Receivers</strong> • Avoid <strong>✕ Dead Zones</strong> (0/3)
+    </div>
 
     <!-- Start Overlay -->
     <div id="start-screen" class="overlay active">

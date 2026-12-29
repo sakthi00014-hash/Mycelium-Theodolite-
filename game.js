@@ -8,6 +8,9 @@
   const scoreEl = document.getElementById("score-value");
   const linksEl = document.getElementById("links-value");
   const sectorEl = document.getElementById("sector-value");
+  const targetStatusEl = document.getElementById("target-status-value");
+  const timerEl = document.getElementById("timer-value");
+  const instructionEl = document.getElementById("hud-instruction");
   const angleEl = document.getElementById("angle-value");
   const rangeEl = document.getElementById("range-value");
   const integrityFill = document.getElementById("integrity-fill");
@@ -60,12 +63,14 @@
       this.sector = 1;
       this.integrity = 100;
       this.deadZoneHits = 0;
+      this.elapsedTime = 0;
       this.feedbackText = "";
       this.feedbackTimer = 0;
       for (const z of this.deadZones) {
         z.triggered = false;
       }
       this.deadZoneHits = 0;
+      this.elapsedTime = 0;
       this.feedbackText = "";
       this.feedbackTimer = 0;
 
@@ -214,6 +219,7 @@
       this.sector = 1;
       this.integrity = 100;
       this.deadZoneHits = 0;
+      this.elapsedTime = 0;
       this.feedbackText = "";
       this.feedbackTimer = 0;
       for (const z of this.deadZones) {
@@ -396,6 +402,8 @@
     }
 
     update(dt) {
+      this.elapsedTime += dt;
+
       // Fine-tune azimuth with keyboard
       const turnSpeed = 1.9;
       if (this.keys.left) this.station.angle -= turnSpeed * dt;
@@ -577,6 +585,15 @@
       scoreEl.textContent = this.score;
       linksEl.textContent = this.links;
       sectorEl.textContent = this.sector;
+
+      const receiverCount = this.nodes.filter((n) => n.isReceiver).length;
+      targetStatusEl.textContent = `${this.nodes.length} (${receiverCount} Refl)`;
+
+      const mins = String(Math.floor(this.elapsedTime / 60)).padStart(2, "0");
+      const secs = String(Math.floor(this.elapsedTime % 60)).padStart(2, "0");
+      timerEl.textContent = `${mins}:${secs}`;
+
+      instructionEl.innerHTML = `Aim with <strong>Mouse</strong> or <strong>A / D</strong> • Bounce laser off bumpers to lock <strong>Violet Receivers</strong> • Avoid <strong>✕ Dead Zones</strong> (${this.deadZoneHits}/3)`;
 
       // Convert angle to survey azimuth (0° straight up, -90° left, +90° right)
       const deg = ((this.station.angle + Math.PI / 2) * 180) / Math.PI;
